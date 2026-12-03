@@ -1,7 +1,7 @@
 """Stage 2 · Interpretable Feature Engineering (`pipeline/features.py`).
 
 Synthesized by sovLoop (Model: qwen3.5:9b)
-Active Operations: passthrough
+Active Operations: log1p_skewed
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-ACTIVE_FEATURE_OPS: tuple[str, ...] = ()
+ACTIVE_FEATURE_OPS: tuple[str, ...] = ('log1p_skewed',)
 PRIORITY_SIGNAL_COLUMNS: list[str] = ['__diff_f274_f528', 'f334', 'f332', 'f376', 'f670', '__diff_f274_f527']
 
 
@@ -27,7 +27,13 @@ def feature_engineering(df: pd.DataFrame) -> pd.DataFrame:
             if len(fallback_cols) >= 4:
                 break
 
-    # Passthrough: no extra engineered columns
+    # Signed log1p compression for skewed continuous predictors
+    if '__diff_f274_f528' in out.columns: out['__diff_f274_f528_log1p'] = np.sign(out['__diff_f274_f528']) * np.log1p(np.abs(out['__diff_f274_f528']))
+    if 'f334' in out.columns: out['f334_log1p'] = np.sign(out['f334']) * np.log1p(np.abs(out['f334']))
+    if 'f332' in out.columns: out['f332_log1p'] = np.sign(out['f332']) * np.log1p(np.abs(out['f332']))
+    for _c in fallback_cols[:3]:
+        if f'{_c}_log1p' not in out.columns:
+            out[f'{_c}_log1p'] = np.sign(out[_c]) * np.log1p(np.abs(out[_c]))
 
     return out.replace([np.inf, -np.inf], 0.0).fillna(0.0)
 
